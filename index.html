@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Configuración de Viewport con soporte para notch / Dynamic Island en iPhone -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  
+  <!-- Etiquetas Meta PWA para Apple iOS (Pantalla completa al agregar a inicio) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Javi's Calc" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <title>Javi's Calculators</title>
+
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & VARIABLES (Estilo iOS Dark Mode + Acentos Eléctricos)
+       ========================================================================== */
+    :root {
+      --bg-base: #070b14;
+      --bg-gradient: radial-gradient(circle at 15% 0%, rgba(0, 198, 255, 0.14), transparent 45%),
+                     radial-gradient(circle at 85% 20%, rgba(10, 132, 255, 0.12), transparent 40%),
+                     #070b14;
+      --surface-card: rgba(24, 31, 46, 0.72);
+      --surface-card-solid: #161d2b;
+      --surface-input: rgba(11, 16, 27, 0.75);
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --border-focus: rgba(0, 210, 255, 0.65);
+
+      --accent-blue: #0a84ff;
+      --accent-cyan: #00d2ff;
+      --accent-gradient: linear-gradient(135deg, #0a84ff, #00d2ff);
+
+      --text-primary: #f4f7fb;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --status-green: #30d158;
+      --status-green-bg: rgba(48, 209, 88, 0.15);
+      --status-yellow: #ffd60a;
+      --status-yellow-bg: rgba(255, 214, 10, 0.15);
+      --status-red: #ff453a;
+      --status-red-bg: rgba(255, 69, 58, 0.16);
+
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --nav-height: 68px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg-base);
+      background-image: var(--bg-gradient);
+      background-attachment: fixed;
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* ==========================================================================
+       LAYOUT PRINCIPAL & ENCABEZADO FIJO
+       ========================================================================== */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      padding: calc(var(--safe-top) + 14px) 20px 14px;
+      background: rgba(7, 11, 20, 0.78);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent-gradient);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(0, 210, 255, 0.3);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-subtitle {
+      font-size: 0.72rem;
+      color: var(--accent-cyan);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+    }
+
+    .offline-pill {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--status-green);
+      background: var(--status-green-bg);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(48, 209, 88, 0.25);
+    }
+
+    .app-main {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 18px 16px calc(var(--nav-height) + var(--safe-bottom) + 28px);
+    }
+
+    .view-section {
+      display: none;
+      animation: fadeSlideIn 0.22s ease-out;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       TARJETAS, CONTROLES SEGMENTADOS E INPUTS TÁCTILES
+       ========================================================================== */
+    .card {
+      background: var(--surface-card);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    /* Segmented Control estilo iOS */
+    .segmented {
+      display: flex;
+      background: rgba(10, 15, 26, 0.85);
+      padding: 4px;
+      border-radius: 14px;
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 14px;
+      gap: 4px;
+    }
+
+    .segmented button {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 10px 6px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .segmented button.active {
+      background: var(--accent-gradient);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(10, 132, 255, 0.35);
+    }
+
+    /* Inputs con selector de unidad integrado */
+    .field-group {
+      margin-bottom: 12px;
+    }
+
+    .field-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    .input-combo {
+      display: flex;
+      align-items: stretch;
+      background: var(--surface-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .input-combo:focus-within {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.14);
+    }
+
+    .input-combo input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: 600;
+      padding: 12px 14px;
+      outline: none;
+    }
+
+    .input-combo select,
+    .input-unit-tag {
+      background: rgba(255, 255, 255, 0.06);
+      border: none;
+      border-left: 1px solid var(--border-subtle);
+      color: var(--accent-cyan);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 0 12px;
+      outline: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .input-combo select option {
+      background: #131a29;
+      color: #f4f7fb;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* ==========================================================================
+       CAJAS DE RESULTADOS Y MÉTRICAS
+       ========================================================================== */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .metric-box {
+      background: rgba(11, 16, 27, 0.65);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px;
+    }
+
+    .metric-box.highlight {
+      grid-column: span 2;
+      background: linear-gradient(135deg, rgba(10, 132, 255, 0.16), rgba(0, 210, 255, 0.08));
+      border-color: rgba(0, 210, 255, 0.3);
+    }
+
+    .metric-label {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+      word-break: break-word;
+    }
+
+    .metric-box.highlight .metric-value {
+      font-size: 1.45rem;
+      color: var(--accent-cyan);
+    }
+
+    .metric-sub {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    /* Chips de ejemplos rápidos */
+    .chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .chip-btn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .chip-btn:active {
+      background: rgba(0, 210, 255, 0.2);
+      border-color: var(--accent-cyan);
+    }
+
+    /* Tarjetas de resultado comercial */
+    .combo-card {
+      background: rgba(11, 16, 27, 0.7);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 10px;
+      transition: transform 0.15s ease;
+    }
+
+    .combo-card:last-child {
+      margin-bottom: 0;
+    }
+
+    .combo-card.best {
+      border-color: rgba(48, 209, 88, 0.45);
+      background: linear-gradient(135deg, rgba(48, 209, 88, 0.1), rgba(11, 16, 27, 0.8));
+    }
+
+    .combo-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .combo-type {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent-cyan);
+    }
+
+    .error-badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .error-low { background: var(--status-green-bg); color: var(--status-green); }
+    .error-med { background: var(--status-yellow-bg); color: var(--status-yellow); }
+    .error-high { background: var(--status-red-bg); color: var(--status-red); }
+
+    .combo-formula {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .combo-result {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    /* Insignias de estado térmico y alertas */
+    .status-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      border: 1px solid transparent;
+    }
+
+    .status-banner.green {
+      background: var(--status-green-bg);
+      color: var(--status-green);
+      border-color: rgba(48, 209, 88, 0.3);
+    }
+
+    .status-banner.yellow {
+      background: var(--status-yellow-bg);
+      color: var(--status-yellow);
+      border-color: rgba(255, 214, 10, 0.3);
+    }
+
+    .status-banner.red {
+      background: var(--status-red-bg);
+      color: var(--status-red);
+      border-color: rgba(255, 69, 58, 0.35);
+    }
+
+    /* Gráfica SVG de onda cuadrada y componente visual */
+    .visual-box {
+      background: rgba(8, 12, 22, 0.8);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin-top: 12px;
+    }
+
+    .visual-box svg {
+      width: 100%;
+      max-width: 340px;
+      height: auto;
+      display: block;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==========================================================================
+       BARRA DE NAVEGACIÓN INFERIOR FIJA ESTILO iOS
+       ========================================================================== */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      background: rgba(12, 18, 30, 0.84);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-top: 1px solid var(--border-subtle);
+      padding: 6px 8px calc(var(--safe-bottom) + 8px);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+    }
+
+    .nav-btn {
+      flex: 1;
+      max-width: 110px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 6px 4px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: color 0.2s ease, transform 0.15s ease;
+    }
+
+    .nav-btn svg {
+      width: 22px;
+      height: 22px;
+      stroke-width: 2;
+    }
+
+    .nav-btn span {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .nav-btn.active {
+      color: var(--accent-cyan);
+    }
+
+    .nav-btn:active {
+      transform: scale(0.94);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ENCABEZADO -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">Javi's Calculators</div>
+        <div class="brand-subtitle">Lab de Electrónica</div>
+      </div>
+    </div>
+    <span class="offline-pill">Offline Ready</span>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="app-main">
+
+    <!-- ======================================================================
+         SECCIÓN 1: TIMER 555
+         ====================================================================== -->
+    <section id="view-555" class="view-section active" aria-label="Calculadora Timer 555">
+      <div class="segmented" id="seg-555-mode">
+        <button type="button" class="active" data-mode="astable-dir">Astable (Dir)</button>
+        <button type="button" data-mode="astable-inv">Astable (Inv)</button>
+        <button type="button" data-mode="mono">Monoestable</button>
+      </div>
+
+      <!-- Modo 555: Astable Directo -->
+      <div id="panel-555-astable-dir">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Parámetros Astable Directo</span>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="t555-r1">Resistencia R1</label>
+            <div class="input-combo">
+              <input id="t555-r1" type="number" inputmode="decimal" step="any" value="1" min="0" />
+              <select id="t555-r1-u">
+                <option value="1">Ω</option>
+                <option value="1e3" selected>kΩ</option>
+                <option value="1e6">MΩ</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="t555-r2">Resistencia R2</label>
+            <div class="input-combo">
+              <input id="t555-r2" type="number" inputmode="decimal" step="any" value="10" min="0" />
+              <select id="t555-r2-u">
+                <option value="1">Ω</option>
+                <option value="1e3" selected>kΩ</option>
+                <option value="1e6">MΩ</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="t555-c">Capacitor C</label>
+            <div class="input-combo">
+              <input id="t555-c" type="number" inputmode="decimal" step="any" value="10" min="0" />
+              <select id="t555-c-u">
+                <option value="1e-12">pF</option>
+                <option value="1e-9">nF</option>
+                <option value="1e-6" selected>µF</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Resultados de Salida</span>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric-box highlight">
+              <div class="metric-label">Frecuencia (f)</div>
+              <div class="metric-value" id="res-555-freq">—</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Periodo (T)</div>
+              <div class="metric-value" id="res-555-period">—</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Ciclo de Trabajo</div>
+              <div class="metric-value" id="res-555-duty">—</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Tiempo Alto (Th)</div>
+              <div class="metric-value" id="res-555-th">—</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Tiempo Bajo (Tl)</div>
+              <div class="metric-value" id="res-555-tl">—</div>
+            </div>
+          </div>
+
+          <!-- Gráfica SVG dinámica de la onda cuadrada -->
+          <div class="visual-box">
+            <svg id="svg-wave-555" viewBox="0 0 320 90" aria-label="Señal cuadrada">
+              <line x1="10" y1="72" x2="310" y2="72" stroke="rgba(255,255,255,0.12)" stroke-dasharray="4 4" />
+              <line x1="10" y1="18" x2="310" y2="18" stroke="rgba(255,255,255,0.12)" stroke-dasharray="4 4" />
+              <path id="wave-path-555" d="" fill="none" stroke="#00d2ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              <text x="12" y="13" fill="#94a3b8" font-size="10">Vcc</text>
+              <text x="12" y="85" fill="#94a3b8" font-size="10">0V</text>
+              <text id="wave-label-555" x="308" y="13" text-anchor="end" fill="#00d2ff" font-size="10" font-weight="600">Duty: 52.4%</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modo 555: Astable Inverso -->
+      <div id="panel-555-astable-inv" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Diseño Inverso (E24)</span>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="inv-555-freq">Frecuencia deseada</label>
+            <div class="input-combo">
+              <input id="inv-555-freq" type="number" inputmode="decimal" step="any" value="1" min="0" />
+              <select id="inv-555-freq-u">
+                <option value="1">Hz</option>
+                <option value="1e3" selected>kHz</option>
+                <option value="1e6">MHz</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="inv-555-duty">
+              <span>Ciclo de trabajo (51% a 99%)</span>
+              <span id="inv-555-duty-val" style="color: var(--accent-cyan);">60%</span>
+            </label>
+            <div class="input-combo">
+              <input id="inv-555-duty" type="number" inputmode="decimal" step="0.5" value="60" min="51" max="99" />
+              <span class="input-unit-tag">%</span>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="inv-555-c">Capacitor C fijo</label>
+            <div class="input-combo">
+              <input id="inv-555-c" type="number" inputmode="decimal" step="any" value="10" min="0" />
+              <select id="inv-555-c-u">
+                <option value="1e-12">pF</option>
+                <option value="1e-9" selected>nF</option>
+                <option value="1e-6">µF</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Resistencias Calculadas</span>
+          </div>
+          <div id="inv-555-warning" class="status-banner yellow hidden"></div>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-label">R1 Exacta</div>
+              <div class="metric-value" id="res-inv-r1-exact">—</div>
+              <div class="metric-sub" id="res-inv-r1-e24">E24: —</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">R2 Exacta</div>
+              <div class="metric-value" id="res-inv-r2-exact">—</div>
+              <div class="metric-sub" id="res-inv-r2-e24">E24: —</div>
+            </div>
+            <div class="metric-box highlight">
+              <div class="metric-label">Frecuencia Real (con E24)</div>
+              <div class="metric-value" id="res-inv-real-freq">—</div>
+              <div class="metric-sub" id="res-inv-real-duty">Duty real: —</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modo 555: Monoestable -->
+      <div id="panel-555-mono" class="hidden">
+        <div class="segmented" id="seg-mono-sub">
+          <button type="button" class="active" data-sub="dir">Directo (T = 1.1·R·C)</button>
+          <button type="button" data-sub="inv">Inverso (Calcular R)</button>
+        </div>
+
+        <div class="card">
+          <div id="mono-dir-inputs">
+            <div class="field-group">
+              <label class="field-label" for="mono-r">Resistencia R</label>
+              <div class="input-combo">
+                <input id="mono-r" type="number" inputmode="decimal" step="any" value="100" min="0" />
+                <select id="mono-r-u">
+                  <option value="1">Ω</option>
+                  <option value="1e3" selected>kΩ</option>
+                  <option value="1e6">MΩ</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="mono-inv-inputs" class="hidden">
+            <div class="field-group">
+              <label class="field-label" for="mono-t">Tiempo de pulso deseado (T)</label>
+              <div class="input-combo">
+                <input id="mono-t" type="number" inputmode="decimal" step="any" value="1" min="0" />
+                <select id="mono-t-u">
+                  <option value="1e-6">µs</option>
+                  <option value="1e-3">ms</option>
+                  <option value="1" selected>s</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="mono-c">Capacitor C</label>
+            <div class="input-combo">
+              <input id="mono-c" type="number" inputmode="decimal" step="any" value="10" min="0" />
+              <select id="mono-c-u">
+                <option value="1e-12">pF</option>
+                <option value="1e-9">nF</option>
+                <option value="1e-6" selected>µF</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="metrics-grid">
+            <div class="metric-box highlight">
+              <div class="metric-label" id="res-mono-label">Tiempo de Pulso (T)</div>
+              <div class="metric-value" id="res-mono-val">—</div>
+              <div class="metric-sub" id="res-mono-sub">Fórmula: T = 1.1 × R × C</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECCIÓN 2: VALORES COMERCIALES (R y C)
+         ====================================================================== -->
+    <section id="view-comercial" class="view-section" aria-label="Valores Comerciales">
+      <div class="segmented" id="seg-com-type">
+        <button type="button" class="active" data-type="R">Resistores (Ω)</button>
+        <button type="button" data-type="C">Capacitores (F)</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Valor Teórico Objetivo</span>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="com-target">Valor deseado</label>
+          <div class="input-combo">
+            <input id="com-target" type="number" inputmode="decimal" step="any" value="3.5" min="0" />
+            <select id="com-unit">
+              <option value="1">Ω</option>
+              <option value="1e3" selected>kΩ</option>
+              <option value="1e6">MΩ</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label">Serie Estándar</label>
+          <div class="segmented" id="seg-com-series" style="margin-bottom: 0;">
+            <button type="button" data-series="E12">Serie E12 (10%)</button>
+            <button type="button" class="active" data-series="E24">Serie E24 (5%)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Mejores Opciones (Ordenadas por Precisión)</span>
+        </div>
+        <div id="com-results-container"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECCIÓN 3: CÓDIGOS (CERÁMICO / SMD)
+         ====================================================================== -->
+    <section id="view-codigos" class="view-section" aria-label="Decodificador de Códigos">
+      <div class="segmented" id="seg-code-type">
+        <button type="button" class="active" data-type="cap">Cap. Cerámico</button>
+        <button type="button" data-type="smd">Resistor SMD</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title" id="code-input-title">Código de 3 Dígitos (ej. 104)</span>
+        </div>
+        <div class="field-group">
+          <div class="input-combo">
+            <input id="code-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" value="104" placeholder="Ej. 104" />
+            <span class="input-unit-tag" id="code-mode-tag">CER</span>
+          </div>
+          <div class="chips-row" id="code-examples"></div>
+        </div>
+
+        <!-- Representación visual SVG del componente -->
+        <div class="visual-box" id="code-visual-box"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Valor Decodificado</span>
+        </div>
+        <div id="code-error-msg" class="status-banner red hidden"></div>
+        <div class="metrics-grid" id="code-results-grid">
+          <div class="metric-box highlight">
+            <div class="metric-label">Valor Principal</div>
+            <div class="metric-value" id="code-res-main">—</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label" id="code-u1-lbl">pF</div>
+            <div class="metric-value" id="code-u1-val">—</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label" id="code-u2-lbl">nF</div>
+            <div class="metric-value" id="code-u2-val">—</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SECCIÓN 4: REGULADORES (LM317 / 78xx)
+         ====================================================================== -->
+    <section id="view-reg" class="view-section" aria-label="Reguladores Lineales">
+      <div class="segmented" id="seg-reg-type">
+        <button type="button" class="active" data-type="lm317">LM317 (Ajustable)</button>
+        <button type="button" data-type="78xx">78xx (Fijo)</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Condiciones Eléctricas y Térmicas</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="field-group">
+            <label class="field-label" for="reg-vin">Voltaje Entrada (Vin)</label>
+            <div class="input-combo">
+              <input id="reg-vin" type="number" inputmode="decimal" step="any" value="12" min="0" />
+              <span class="input-unit-tag">V</span>
+            </div>
+          </div>
+
+          <div class="field-group" id="reg-vout-lm317-wrap">
+            <label class="field-label" for="reg-vout">Salida (Vout)</label>
+            <div class="input-combo">
+              <input id="reg-vout" type="number" inputmode="decimal" step="any" value="5" min="1.25" />
+              <span class="input-unit-tag">V</span>
+            </div>
+          </div>
+
+          <div class="field-group hidden" id="reg-vout-78xx-wrap">
+            <label class="field-label" for="reg-78xx-sel">Modelo 78xx</label>
+            <div class="input-combo">
+              <select id="reg-78xx-sel" style="width: 100%; border-left: none; padding: 12px 14px; font-size: 1rem;">
+                <option value="5" selected>7805 (5 V)</option>
+                <option value="6">7806 (6 V)</option>
+                <option value="8">7808 (8 V)</option>
+                <option value="9">7809 (9 V)</option>
+                <option value="12">7812 (12 V)</option>
+                <option value="15">7815 (15 V)</option>
+                <option value="24">7824 (24 V)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top: 10px;">
+          <div class="field-group">
+            <label class="field-label" for="reg-i">Corriente (I)</label>
+            <div class="input-combo">
+              <input id="reg-i" type="number" inputmode="decimal" step="any" value="300" min="0" />
+              <select id="reg-i-u">
+                <option value="1e-3" selected>mA</option>
+                <option value="1">A</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="reg-ta">Temp. Amb (Ta)</label>
+            <div class="input-combo">
+              <input id="reg-ta" type="number" inputmode="decimal" step="any" value="25" />
+              <span class="input-unit-tag">°C</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-group" id="reg-r1-wrap" style="margin-top: 10px;">
+          <label class="field-label" for="reg-r1">Resistencia R1 (Recomendado 240 Ω)</label>
+          <div class="input-combo">
+            <input id="reg-r1" type="number" inputmode="decimal" step="any" value="240" min="1" />
+            <span class="input-unit-tag">Ω</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resultados LM317 -->
+      <div class="card" id="reg-lm317-card">
+        <div class="card-header">
+          <span class="card-title">Divisor de Voltaje LM317</span>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-label">R2 Exacta</div>
+            <div class="metric-value" id="reg-r2-exact">—</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">R2 Comercial (E24)</div>
+            <div class="metric-value" id="reg-r2-e24">—</div>
+            <div class="metric-sub" id="reg-vout-real">Vout real: —</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resultados Térmicos -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Análisis Térmico (TO-220)</span>
+        </div>
+        <div id="reg-dropout-warn" class="status-banner red hidden"></div>
+        <div id="reg-thermal-badge" class="status-banner green">Evaluando...</div>
+
+        <div class="metrics-grid">
+          <div class="metric-box highlight">
+            <div class="metric-label">Potencia Disipada (Pd)</div>
+            <div class="metric-value" id="reg-pd">—</div>
+            <div class="metric-sub" id="reg-vdrop">Caída (Vin - Vout): —</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Tj Sin Disipador</div>
+            <div class="metric-value" id="reg-tj-nohs">—</div>
+            <div class="metric-sub">Rja ≈ 65 °C/W</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Tj Con Disipador</div>
+            <div class="metric-value" id="reg-tj-hs">—</div>
+            <div class="metric-sub">Rja ≈ 20 °C/W</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BARRA DE NAVEGACIÓN INFERIOR FIJA ESTILO iOS -->
+  <nav class="bottom-nav" aria-label="Navegación principal">
+    <button type="button" class="nav-btn active" data-target="view-555">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+      </svg>
+      <span>555</span>
+    </button>
+
+    <button type="button" class="nav-btn" data-target="view-comercial">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+        <path d="M9 9h6v6H9z"></path>
+        <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path>
+      </svg>
+      <span>Comercial</span>
+    </button>
+
+    <button type="button" class="nav-btn" data-target="view-codigos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 7V4h16v3"></path>
+        <path d="M9 20h6"></path>
+        <path d="M12 4v16"></path>
+      </svg>
+      <span>Códigos</span>
+    </button>
+
+    <button type="button" class="nav-btn" data-target="view-reg">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+      </svg>
+      <span>Regulador</span>
+    </button>
+  </nav>
+
+  <script>
+    /* ========================================================================
+       UTILIDADES MATEMÁTICAS Y FORMATEO DE INGENIERÍA
+       ======================================================================== */
+    const SERIES = {
+      E12: [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2],
+      E24: [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0,
+            3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1]
+    };
+
+    /**
+     * Formatea un valor numérico con prefijo métrico apropiado.
+     */
+    function formatEng(val, unit, decimals = 2) {
+      if (!isFinite(val) || isNaN(val)) return '—';
+      if (val === 0) return `0 ${unit}`;
+      const abs = Math.abs(val);
+      const prefixes = [
+        { p: 1e9, s: 'G' },
+        { p: 1e6, s: 'M' },
+        { p: 1e3, s: 'k' },
+        { p: 1, s: '' },
+        { p: 1e-3, s: 'm' },
+        { p: 1e-6, s: 'µ' },
+        { p: 1e-9, s: 'n' },
+        { p: 1e-12, s: 'p' }
+      ];
+      for (const item of prefixes) {
+        if (abs >= item.p * 0.9999) {
+          const num = val / item.p;
+          const clean = parseFloat(num.toFixed(decimals));
+          return `${clean} ${item.s}${unit}`;
+        }
+      }
+      return `${val.toExponential(2)} ${unit}`;
+    }
+
+    /**
+     * Encuentra el valor comercial más cercano en la serie E12 o E24.
+     */
+    function findClosestCommercial(target, seriesName = 'E24') {
+      if (!isFinite(target) || target <= 0) return NaN;
+      const base = SERIES[seriesName] || SERIES.E24;
+      const exp = Math.floor(Math.log10(target));
+      let best = base[0] * Math.pow(10, exp);
+      let minDiff = Infinity;
+
+      for (let e = exp - 1; e <= exp + 1; e++) {
+        const mult = Math.pow(10, e);
+        for (const v of base) {
+          const cand = v * mult;
+          const diff = Math.abs(cand - target);
+          if (diff < minDiff) {
+            minDiff = diff;
+            best = cand;
+          }
+        }
+      }
+      return best;
+    }
+
+    /**
+     * Genera lista de valores comerciales alrededor de un objetivo.
+     */
+    function generateCandidates(target, seriesName = 'E24') {
+      const base = SERIES[seriesName] || SERIES.E24;
+      const exp = Math.floor(Math.log10(target));
+      const list = [];
+      for (let e = exp - 2; e <= exp + 2; e++) {
+        const mult = Math.pow(10, e);
+        for (const v of base) {
+          list.push(v * mult);
+        }
+      }
+      return list;
+    }
+
+    /* ========================================================================
+       NAVEGACIÓN INFERIOR (TABS)
+       ======================================================================== */
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.dataset.target;
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(targetId).classList.add('active');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    /* ========================================================================
+       SECCIÓN 1: TIMER 555
+       ======================================================================== */
+    let mode555 = 'astable-dir';
+    let monoSub = 'dir';
+
+    document.querySelectorAll('#seg-555-mode button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#seg-555-mode button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        mode555 = btn.dataset.mode;
+        document.getElementById('panel-555-astable-dir').classList.toggle('hidden', mode555 !== 'astable-dir');
+        document.getElementById('panel-555-astable-inv').classList.toggle('hidden', mode555 !== 'astable-inv');
+        document.getElementById('panel-555-mono').classList.toggle('hidden', mode555 !== 'mono');
+        calc555();
+      });
+    });
+
+    document.querySelectorAll('#seg-mono-sub button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#seg-mono-sub button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        monoSub = btn.dataset.sub;
+        document.getElementById('mono-dir-inputs').classList.toggle('hidden', monoSub !== 'dir');
+        document.getElementById('mono-inv-inputs').classList.toggle('hidden', monoSub !== 'inv');
+        calc555();
+      });
+    });
+
+    function drawSquareWave(dutyPct) {
+      const clamped = Math.max(5, Math.min(95, dutyPct || 50));
+      const periodPx = 140;
+      const highPx = (clamped / 100) * periodPx;
+      const lowPx = periodPx - highPx;
+      let x = 20;
+      let d = `M ${x} 72 `;
+      for (let i = 0; i < 2; i++) {
+        d += `L ${x} 18 L ${x + highPx} 18 L ${x + highPx} 72 L ${x + highPx + lowPx} 72 `;
+        x += periodPx;
+      }
+      document.getElementById('wave-path-555').setAttribute('d', d);
+      document.getElementById('wave-label-555').textContent = `Duty: ${clamped.toFixed(1)}%`;
+    }
+
+    function calc555() {
+      if (mode555 === 'astable-dir') {
+        const r1 = parseFloat(document.getElementById('t555-r1').value) * parseFloat(document.getElementById('t555-r1-u').value);
+        const r2 = parseFloat(document.getElementById('t555-r2').value) * parseFloat(document.getElementById('t555-r2-u').value);
+        const c = parseFloat(document.getElementById('t555-c').value) * parseFloat(document.getElementById('t555-c-u').value);
+
+        if (r1 > 0 && r2 > 0 && c > 0) {
+          const ln2 = Math.LN2;
+          const th = ln2 * (r1 + r2) * c;
+          const tl = ln2 * r2 * c;
+          const T = th + tl;
+          const f = 1 / T;
+          const duty = (th / T) * 100;
+
+          document.getElementById('res-555-freq').textContent = formatEng(f, 'Hz', 2);
+          document.getElementById('res-555-period').textContent = formatEng(T, 's', 2);
+          document.getElementById('res-555-duty').textContent = `${duty.toFixed(1)} %`;
+          document.getElementById('res-555-th').textContent = formatEng(th, 's', 2);
+          document.getElementById('res-555-tl').textContent = formatEng(tl, 's', 2);
+          drawSquareWave(duty);
+        } else {
+          ['res-555-freq', 'res-555-period', 'res-555-duty', 'res-555-th', 'res-555-tl'].forEach(id => {
+            document.getElementById(id).textContent = '—';
+          });
+        }
+      } else if (mode555 === 'astable-inv') {
+        const f = parseFloat(document.getElementById('inv-555-freq').value) * parseFloat(document.getElementById('inv-555-freq-u').value);
+        const duty = parseFloat(document.getElementById('inv-555-duty').value);
+        const c = parseFloat(document.getElementById('inv-555-c').value) * parseFloat(document.getElementById('inv-555-c-u').value);
+        const warnEl = document.getElementById('inv-555-warning');
+        document.getElementById('inv-555-duty-val').textContent = isFinite(duty) ? `${duty}%` : '—';
+
+        if (!isFinite(f) || f <= 0 || !isFinite(c) || c <= 0 || !isFinite(duty)) {
+          warnEl.classList.add('hidden');
+          return;
+        }
+        if (duty <= 50 || duty >= 100) {
+          warnEl.textContent = 'En un 555 astable clásico, el ciclo de trabajo debe estar entre 51% y 99%.';
+          warnEl.classList.remove('hidden');
+          return;
+        }
+        warnEl.classList.add('hidden');
+
+        // T = 1/f; Tl = T * (1 - D); R2 = Tl / (ln2 * C); R1 = (Th - Tl) / (ln2 * C)
+        const D = duty / 100;
+        const T = 1 / f;
+        const r2Exact = (T * (1 - D)) / (Math.LN2 * c);
+        const r1Exact = (T * (2 * D - 1)) / (Math.LN2 * c);
+
+        const r1E24 = findClosestCommercial(r1Exact, 'E24');
+        const r2E24 = findClosestCommercial(r2Exact, 'E24');
+
+        const realT = Math.LN2 * (r1E24 + 2 * r2E24) * c;
+        const realF = 1 / realT;
+        const realDuty = ((r1E24 + r2E24) / (r1E24 + 2 * r2E24)) * 100;
+
+        document.getElementById('res-inv-r1-exact').textContent = formatEng(r1Exact, 'Ω', 2);
+        document.getElementById('res-inv-r1-e24').textContent = `E24: ${formatEng(r1E24, 'Ω', 2)}`;
+        document.getElementById('res-inv-r2-exact').textContent = formatEng(r2Exact, 'Ω', 2);
+        document.getElementById('res-inv-r2-e24').textContent = `E24: ${formatEng(r2E24, 'Ω', 2)}`;
+        document.getElementById('res-inv-real-freq').textContent = formatEng(realF, 'Hz', 2);
+        document.getElementById('res-inv-real-duty').textContent = `Duty real: ${realDuty.toFixed(1)}%`;
+      } else {
+        const c = parseFloat(document.getElementById('mono-c').value) * parseFloat(document.getElementById('mono-c-u').value);
+        if (monoSub === 'dir') {
+          const r = parseFloat(document.getElementById('mono-r').value) * parseFloat(document.getElementById('mono-r-u').value);
+          document.getElementById('res-mono-label').textContent = 'Tiempo de Pulso (T)';
+          if (r > 0 && c > 0) {
+            const T = 1.1 * r * c;
+            document.getElementById('res-mono-val').textContent = formatEng(T, 's', 3);
+            document.getElementById('res-mono-sub').textContent = 'Fórmula: T = 1.1 × R × C';
+          } else {
+            document.getElementById('res-mono-val').textContent = '—';
+          }
+        } else {
+          const t = parseFloat(document.getElementById('mono-t').value) * parseFloat(document.getElementById('mono-t-u').value);
+          document.getElementById('res-mono-label').textContent = 'Resistencia R Requerida';
+          if (t > 0 && c > 0) {
+            const rExact = t / (1.1 * c);
+            const rE24 = findClosestCommercial(rExact, 'E24');
+            const tReal = 1.1 * rE24 * c;
+            document.getElementById('res-mono-val').textContent = formatEng(rExact, 'Ω', 2);
+            document.getElementById('res-mono-sub').textContent = `E24 más cercano: ${formatEng(rE24, 'Ω', 2)} (T real: ${formatEng(tReal, 's', 3)})`;
+          } else {
+            document.getElementById('res-mono-val').textContent = '—';
+          }
+        }
+      }
+    }
+
+    ['t555-r1', 't555-r1-u', 't555-r2', 't555-r2-u', 't555-c', 't555-c-u',
+     'inv-555-freq', 'inv-555-freq-u', 'inv-555-duty', 'inv-555-c', 'inv-555-c-u',
+     'mono-r', 'mono-r-u', 'mono-t', 'mono-t-u', 'mono-c', 'mono-c-u'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calc555);
+      document.getElementById(id).addEventListener('change', calc555);
+    });
+
+    /* ========================================================================
+       SECCIÓN 2: VALORES COMERCIALES (R y C - SERIE / PARALELO)
+       ======================================================================== */
+    let comType = 'R';
+    let comSeries = 'E24';
+
+    function updateComUnits() {
+      const sel = document.getElementById('com-unit');
+      if (comType === 'R') {
+        sel.innerHTML = `<option value="1">Ω</option><option value="1e3" selected>kΩ</option><option value="1e6">MΩ</option>`;
+      } else {
+        sel.innerHTML = `<option value="1e-12">pF</option><option value="1e-9" selected>nF</option><option value="1e-6">µF</option>`;
+      }
+    }
+
+    document.querySelectorAll('#seg-com-type button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#seg-com-type button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        comType = btn.dataset.type;
+        updateComUnits();
+        calcCommercial();
+      });
+    });
+
+    document.querySelectorAll('#seg-com-series button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#seg-com-series button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        comSeries = btn.dataset.series;
+        calcCommercial();
+      });
+    });
+
+    function calcCommercial() {
+      const rawVal = parseFloat(document.getElementById('com-target').value);
+      const mult = parseFloat(document.getElementById('com-unit').value);
+      const target = rawVal * mult;
+      const container = document.getElementById('com-results-container');
+      const unitSym = comType === 'R' ? 'Ω' : 'F';
+
+      if (!isFinite(target) || target <= 0) {
+        container.innerHTML = `<div style="color: var(--text-muted); font-size: 0.9rem;">Ingresa un valor positivo para calcular.</div>`;
+        return;
+      }
+
+      const candidates = generateCandidates(target, comSeries);
+
+      // 1) Individual más cercano
+      const singleVal = findClosestCommercial(target, comSeries);
+      const singleErr = Math.abs((singleVal - target) / target) * 100;
+
+      // 2) Combinación aditiva (A + B): Serie en R, Paralelo en C
+      let bestAdd = { a: singleVal, b: singleVal, res: singleVal * 2, err: Infinity };
+      for (const a of candidates) {
+        if (a >= target) continue;
+        const needed = target - a;
+        const b = findClosestCommercial(needed, comSeries);
+        const res = a + b;
+        const err = Math.abs((res - target) / target) * 100;
+        if (err < bestAdd.err) {
+          bestAdd = { a, b, res, err };
+        }
+      }
+
+      // 3) Combinación inversa (A*B)/(A+B): Paralelo en R, Serie en C
+      let bestInv = { a: singleVal, b: singleVal, res: singleVal / 2, err: Infinity };
+      for (const a of candidates) {
+        if (a <= target) continue;
+        const needed = (a * target) / (a - target);
+        const b = findClosestCommercial(needed, comSeries);
+        const res = (a * b) / (a + b);
+        const err = Math.abs((res - target) / target) * 100;
+        if (err < bestInv.err) {
+          bestInv = { a, b, res, err };
+        }
+      }
+
+      // Asignación física correcta según R o C
+      const options = [
+        {
+          title: `Valor Individual (${comSeries})`,
+          formula: formatEng(singleVal, unitSym, 2),
+          result: singleVal,
+          err: singleErr
+        },
+        {
+          title: comType === 'R' ? 'En Serie (R1 + R2)' : 'En Paralelo (C1 + C2)',
+          formula: `${formatEng(bestAdd.a, unitSym, 2)} + ${formatEng(bestAdd.b, unitSym, 2)}`,
+          result: bestAdd.res,
+          err: bestAdd.err
+        },
+        {
+          title: comType === 'R' ? 'En Paralelo (R1 ∥ R2)' : 'En Serie (C1 en serie C2)',
+          formula: `${formatEng(bestInv.a, unitSym, 2)} ${comType === 'R' ? '∥' : '—'} ${formatEng(bestInv.b, unitSym, 2)}`,
+          result: bestInv.res,
+          err: bestInv.err
+        }
+      ];
+
+      // Ordenar por menor error
+      options.sort((x, y) => x.err - y.err);
+
+      container.innerHTML = options.map((opt, idx) => {
+        const badgeClass = opt.err <= 1 ? 'error-low' : opt.err <= 5 ? 'error-med' : 'error-high';
+        return `
+          <div class="combo-card ${idx === 0 ? 'best' : ''}">
+            <div class="combo-top">
+              <span class="combo-type">${opt.title}</span>
+              <span class="error-badge ${badgeClass}">Error: ${opt.err.toFixed(2)}%</span>
+            </div>
+            <div class="combo-formula">${opt.formula}</div>
+            <div class="combo-result">Resultado real: <strong>${formatEng(opt.result, unitSym, 3)}</strong></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('com-target').addEventListener('input', calcCommercial);
+    document.getElementById('com-unit').addEventListener('change', calcCommercial);
+
+    /* ========================================================================
+       SECCIÓN 3: CÓDIGOS (CAPACITOR CERÁMICO / RESISTOR SMD)
+       ======================================================================== */
+    let codeType = 'cap';
+
+    const CODE_EXAMPLES = {
+      cap: ['104', '223', '472', '101', '474', '220'],
+      smd: ['103', '4R7', '1002', '472', '0R22', '2201']
+    };
+
+    function renderCodeExamples() {
+      const wrap = document.getElementById('code-examples');
+      wrap.innerHTML = CODE_EXAMPLES[codeType].map(ex =>
+        `<button type="button" class="chip-btn" data-code="${ex}">${ex}</button>`
+      ).join('');
+      wrap.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('code-input').value = btn.dataset.code;
+          calcCode();
+        });
+      });
+    }
+
+    function renderComponentSVG(codeText) {
+      const box = document.getElementById('code-visual-box');
+      const safeText = (codeText || '---').slice(0, 6);
+      if (codeType === 'cap') {
+        box.innerHTML = `
+          <svg viewBox="0 0 220 110" style="max-width: 200px;" aria-label="Capacitor cerámico">
+            <line x1="88" y1="74" x2="88" y2="106" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+            <line x1="132" y1="74" x2="132" y2="106" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="110" cy="46" r="36" fill="#d97706" stroke="#f59e0b" stroke-width="3"/>
+            <circle cx="110" cy="46" r="30" fill="rgba(255,255,255,0.06)"/>
+            <text x="110" y="53" text-anchor="middle" fill="#1e1b18" font-size="20" font-weight="800" font-family="monospace">${safeText}</text>
+          </svg>
+        `;
+      } else {
+        box.innerHTML = `
+          <svg viewBox="0 0 240 90" style="max-width: 220px;" aria-label="Resistor SMD">
+            <rect x="20" y="18" width="28" height="54" rx="4" fill="#cbd5e1"/>
+            <rect x="192" y="18" width="28" height="54" rx="4" fill="#cbd5e1"/>
+            <rect x="44" y="16" width="152" height="58" rx="4" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+            <text x="120" y="54" text-anchor="middle" fill="#f8fafc" font-size="26" font-weight="800" font-family="monospace" letter-spacing="2">${safeText}</text>
+          </svg>
+        `;
+      }
+    }
+
+    document.querySelectorAll('#seg-code-type button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#seg-code-type button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        codeType = btn.dataset.type;
+        const input = document.getElementById('code-input');
+        if (codeType === 'cap') {
+          document.getElementById('code-input-title').textContent = 'Código de 3 Dígitos (ej. 104)';
+          document.getElementById('code-mode-tag').textContent = 'CER';
+          input.value = '104';
+        } else {
+          document.getElementById('code-input-title').textContent = 'Código SMD (3/4 dígitos o con R)';
+          document.getElementById('code-mode-tag').textContent = 'SMD';
+          input.value = '4R7';
+        }
+        renderCodeExamples();
+        calcCode();
+      });
+    });
+
+    function calcCode() {
+      const raw = document.getElementById('code-input').value.trim().toUpperCase();
+      const errEl = document.getElementById('code-error-msg');
+      const grid = document.getElementById('code-results-grid');
+      renderComponentSVG(raw);
+
+      if (!raw) {
+        errEl.classList.add('hidden');
+        grid.classList.add('hidden');
+        return;
+      }
+
+      if (codeType === 'cap') {
+        if (!/^\d{3}$/.test(raw)) {
+          errEl.textContent = 'Ingresa exactamente 3 dígitos numéricos (ejemplo: 104, 223, 472).';
+          errEl.classList.remove('hidden');
+          grid.classList.add('hidden');
+          return;
+        }
+        errEl.classList.add('hidden');
+        grid.classList.remove('hidden');
+
+        const sig = parseInt(raw.slice(0, 2), 10);
+        const mult = parseInt(raw[2], 10);
+        const pf = sig * Math.pow(10, mult);
+        const farads = pf * 1e-12;
+        const nf = pf / 1e3;
+        const uf = pf / 1e6;
+
+        document.getElementById('code-res-main').textContent = formatEng(farads, 'F', 3);
+        document.getElementById('code-u1-lbl').textContent = 'En nF / pF';
+        document.getElementById('code-u1-val').textContent = pf >= 1000 ? `${parseFloat(nf.toFixed(4))} nF` : `${pf} pF`;
+        document.getElementById('code-u2-lbl').textContent = 'En µF';
+        document.getElementById('code-u2-val').textContent = `${parseFloat(uf.toPrecision(4))} µF`;
+      } else {
+        let ohms = NaN;
+        if (/^\d*R\d+$/.test(raw) || /^\d+R\d*$/.test(raw)) {
+          ohms = parseFloat(raw.replace('R', '.'));
+        } else if (/^\d{3}$/.test(raw)) {
+          ohms = parseInt(raw.slice(0, 2), 10) * Math.pow(10, parseInt(raw[2], 10));
+        } else if (/^\d{4}$/.test(raw)) {
+          ohms = parseInt(raw.slice(0, 3), 10) * Math.pow(10, parseInt(raw[3], 10));
+        }
+
+        if (isNaN(ohms)) {
+          errEl.textContent = 'Formato SMD no válido. Usa 3 dígitos (472), 4 dígitos (1002) o notación R (4R7).';
+          errEl.classList.remove('hidden');
+          grid.classList.add('hidden');
+          return;
+        }
+
+        errEl.classList.add('hidden');
+        grid.classList.remove('hidden');
+
+        document.getElementById('code-res-main').textContent = formatEng(ohms, 'Ω', 3);
+        document.getElementById('code-u1-lbl').textContent = 'En Ohmios (Ω)';
+        document.getElementById('code-u1-val').textContent = `${parseFloat(ohms.toPrecision(5))} Ω`;
+        document.getElementById('code-u2-lbl').textContent = 'En kΩ';
+        document.getElementById('code-u2-val').textContent = `${parseFloat((ohms / 1e3).toPrecision(5))} kΩ`;
+      }
+    }
+
+    document.getElementById('code-input').addEventListener('input', calcCode);
+
+    /* ========================================================================
+       SECCIÓN 4: REGULADORES LINEALES (LM317 / 78xx)
+       ======================================================================== */
+    let regType = 'lm317';
+
+    document.querySelectorAll('#seg-reg-type button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#seg-reg-type button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        regType = btn.dataset.type;
+
+        const isLM = regType === 'lm317';
+        document.getElementById('reg-vout-lm317-wrap').classList.toggle('hidden', !isLM);
+        document.getElementById('reg-vout-78xx-wrap').classList.toggle('hidden', isLM);
+        document.getElementById('reg-r1-wrap').classList.toggle('hidden', !isLM);
+        document.getElementById('reg-lm317-card').classList.toggle('hidden', !isLM);
+        calcRegulator();
+      });
+    });
+
+    function calcRegulator() {
+      const vin = parseFloat(document.getElementById('reg-vin').value);
+      const vout = regType === 'lm317'
+        ? parseFloat(document.getElementById('reg-vout').value)
+        : parseFloat(document.getElementById('reg-78xx-sel').value);
+      const current = parseFloat(document.getElementById('reg-i').value) * parseFloat(document.getElementById('reg-i-u').value);
+      const ta = parseFloat(document.getElementById('reg-ta').value);
+      const r1 = parseFloat(document.getElementById('reg-r1').value);
+
+      const dropoutWarn = document.getElementById('reg-dropout-warn');
+      const badge = document.getElementById('reg-thermal-badge');
+
+      // Cálculo de R2 para LM317
+      if (regType === 'lm317') {
+        if (isFinite(vout) && vout >= 1.25 && isFinite(r1) && r1 > 0) {
+          const r2Exact = r1 * ((vout / 1.25) - 1);
+          const r2E24 = r2Exact > 0 ? findClosestCommercial(r2Exact, 'E24') : 0;
+          const voutReal = 1.25 * (1 + (r2E24 / r1));
+          document.getElementById('reg-r2-exact').textContent = formatEng(r2Exact, 'Ω', 1);
+          document.getElementById('reg-r2-e24').textContent = formatEng(r2E24, 'Ω', 1);
+          document.getElementById('reg-vout-real').textContent = `Vout real: ${voutReal.toFixed(2)} V`;
+        } else {
+          document.getElementById('reg-r2-exact').textContent = 'Vout ≥ 1.25V';
+          document.getElementById('reg-r2-e24').textContent = '—';
+          document.getElementById('reg-vout-real').textContent = '—';
+        }
+      }
+
+      if (!isFinite(vin) || !isFinite(vout) || !isFinite(current) || !isFinite(ta) || current < 0) {
+        return;
+      }
+
+      const vDrop = vin - vout;
+      const minDropout = regType === 'lm317' ? 2.5 : 2.0;
+
+      if (vDrop <= 0) {
+        dropoutWarn.textContent = 'Vin debe ser mayor que Vout para regular.';
+        dropoutWarn.classList.remove('hidden');
+      } else if (vDrop < minDropout) {
+        dropoutWarn.textContent = `Caída insuficiente (${vDrop.toFixed(2)} V). Se recomienda Vin - Vout ≥ ${minDropout} V para evitar pérdida de regulación.`;
+        dropoutWarn.classList.remove('hidden');
+      } else {
+        dropoutWarn.classList.add('hidden');
+      }
+
+      const pd = Math.max(0, vDrop * current);
+      const tjNoHs = ta + (pd * 65);
+      const tjHs = ta + (pd * 20);
+
+      document.getElementById('reg-pd').textContent = `${pd.toFixed(2)} W`;
+      document.getElementById('reg-vdrop').textContent = `Caída (Vin - Vout): ${vDrop.toFixed(2)} V`;
+      document.getElementById('reg-tj-nohs').textContent = `${tjNoHs.toFixed(1)} °C`;
+      document.getElementById('reg-tj-hs').textContent = `${tjHs.toFixed(1)} °C`;
+
+      // Estado térmico
+      badge.classList.remove('green', 'yellow', 'red');
+      if (tjNoHs < 95 && current <= 1.5) {
+        badge.classList.add('green');
+        badge.textContent = 'Seguro sin disipador (Operación fresca)';
+      } else if (tjHs < 120 && current <= 1.5) {
+        badge.classList.add('yellow');
+        badge.textContent = 'Requiere disipador (TO-220 se calentará sin él)';
+      } else {
+        badge.classList.add('red');
+        badge.textContent = current > 1.5
+          ? 'Peligro / Sobrecarga: Corriente supera el límite típico de 1.5 A'
+          : 'Peligro térmico: Requiere disipador grande o regulador Buck';
+      }
+    }
+
+    ['reg-vin', 'reg-vout', 'reg-78xx-sel', 'reg-i', 'reg-i-u', 'reg-ta', 'reg-r1'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calcRegulator);
+      document.getElementById(id).addEventListener('change', calcRegulator);
+    });
+
+    /* ========================================================================
+       INICIALIZACIÓN AL CARGAR
+       ======================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      calc555();
+      calcCommercial();
+      renderCodeExamples();
+      calcCode();
+      calcRegulator();
+    });
+  </script>
+</body>
+</html>
